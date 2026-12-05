@@ -2,10 +2,11 @@
 <!-- what this changes and which RULE ids it touches -->
 
 ## Evidence
-- [ ] Contracts pass (`pytest tests/contract`)
-- [ ] Acceptance tests trace to rules (`tools/trace_check.py`)
+- [ ] Tests trace to rules (`TraceCheckTest`)
+- [ ] Contracts pass (`ContractTest`)
 - [ ] Reviewer agent: no release-blocking findings
-- [ ] Parallel run matches (`tools/parallel_run.py`)
+- [ ] Build and tests pass (`mvn -B verify`)
+- [ ] Parallel run matches (`ParallelRunTest`, report attached by CI)
 
 ## Human gates
 - [ ] Architect reviewed the map

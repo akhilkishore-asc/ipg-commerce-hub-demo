@@ -1,0 +1,26 @@
+ /*********************************************************************/
+ /* MODULE   : IPGBRD01                                ** DEMO DATA ** */
+ /* PURPOSE  : BUILD THE 62-BYTE BOARDING RECORD (SEE BRDREC.INC)     */
+ /*********************************************************************/
+ IPGBRD01: PROC(RSP, NAME, MCC, CTRY, BRD);
+   %INCLUDE ONBRESP;
+   DCL RSP  LIKE ONB_RESP;
+   DCL NAME CHAR(80);
+   DCL MCC  CHAR(4);
+   DCL CTRY CHAR(2);
+   %INCLUDE BRDREC;
+   DCL BRD  LIKE BRD_REC;
+   DCL UP CHAR(26) INIT('ABCDEFGHIJKLMNOPQRSTUVWXYZ');
+   DCL LO CHAR(26) INIT('abcdefghijklmnopqrstuvwxyz');
+   DCL (TRANSLATE, SUBSTR) BUILTIN;
+
+   BRD.BRD_MERCHANT_ID = RSP.RSP_MERCHANT_ID;
+   BRD.BRD_LEGAL_NAME  = SUBSTR(TRANSLATE(NAME,UP,LO),1,30); /* CUT AT 30 */
+   BRD.BRD_MCC         = MCC;
+   BRD.BRD_COUNTRY     = CTRY;
+   IF RSP.RSP_RISK = 'HIGH' THEN BRD.BRD_RISK = 'H';
+                            ELSE BRD.BRD_RISK = 'S';
+   BRD.BRD_PCT_RATE    = RSP.RSP_PCT_RATE  * 100;
+   BRD.BRD_FIXED_FEE   = RSP.RSP_FIXED_FEE * 100;
+   BRD.BRD_DAILY_LIM_K = RSP.RSP_DAILY_LIMIT / 100;
+ END IPGBRD01;

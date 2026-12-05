@@ -1,4 +1,4 @@
-# DEMO DATA — onboarding API contract both old and new must honour
+# DEMO DATA — onboarding API contract. The old PL/I service (via CICS ONB1) and the new Java service must both honour it.
 openapi: 3.0.3
 info: {title: Merchant onboarding, version: 1.0.0}
 paths:

@@ -5,14 +5,22 @@ on:
 jobs:
   checks:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: commerce-hub
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: {python-version: "3.11"}
-      - run: pip install -r requirements.txt
-      - name: Tests (characterization, contract, acceptance, regression)
-        run: pytest -q
-      - name: Tests trace to rules
-        run: python tools/trace_check.py
-      - name: Parallel run, old vs new
-        run: python tools/parallel_run.py
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Build, trace check, contract check, acceptance tests, parallel run
+        run: mvn -B verify
+      - name: Keep the parallel-run report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: parallel-run-report
+          path: commerce-hub/target/parallel-run-report.txt
+          if-no-files-found: ignore

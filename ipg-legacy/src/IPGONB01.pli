@@ -1,0 +1,139 @@
+ /*********************************************************************/
+ /* PROGRAM  : IPGONB01                                ** DEMO DATA ** */
+ /* SYSTEM   : IPG MERCHANT ONBOARDING                                */
+ /* PURPOSE  : READ ONBOARDING REQUESTS, DECIDE, WRITE ONE RESPONSE   */
+ /*            AND ONE BOARDING RECORD PER APPROVED/PENDING MERCHANT  */
+ /* CALLED BY: JCL IPGNIGHT (NIGHTLY BATCH, PARTNER AND ISO FEEDS)    */
+ /*            CICS TRANSACTION ONB1 (E-COMMERCE SIGN-UP, ONLINE)     */
+ /* CALLS    : IPGRULES (RISK, PRICE, LIMIT, SETTLE)                  */
+ /*            IPGMST01 (MERCHANT MASTER LOOKUP)                      */
+ /*            IPGBRD01 (BUILD BOARDING RECORD)                       */
+ /* CHANGE LOG                                                        */
+ /*   1998-03-11 RKM  INITIAL VERSION                                 */
+ /*   2004-07-22 JTS  HIGH-RISK SURCHARGE ON RATE        CR-2231      */
+ /*   2009-02-17 MVK  HIGH RISK GOES TO MANUAL REVIEW    CR-3907      */
+ /*   2011-01-05 PLD  NEW BUSINESS (<1 YEAR) = HIGH RISK CR-4410      */
+ /*   2016-09-30 ANB  ADD IE AND DE TO SUPPORTED LIST    CR-6122      */
+ /*********************************************************************/
+ IPGONB01: PROC OPTIONS(MAIN) REORDER;
+
+   %INCLUDE ONBREQ;
+   %INCLUDE ONBRESP;
+   %INCLUDE BRDREC;
+
+   DCL ONBREQ   FILE RECORD INPUT;
+   DCL ONBRESP  FILE RECORD OUTPUT;
+   DCL BRDFILE  FILE RECORD OUTPUT;
+
+   DCL IPGRISK  ENTRY(CHAR(4), FIXED BIN(15)) RETURNS(CHAR(8)) EXTERNAL;
+   DCL IPGPRICE ENTRY(FIXED DEC(11,2), CHAR(8), CHAR(5), FIXED DEC(5,2),
+                      FIXED DEC(5,2)) EXTERNAL;
+   DCL IPGLIMIT ENTRY(FIXED DEC(11,2), CHAR(8)) RETURNS(FIXED BIN(31))
+                      EXTERNAL;
+   DCL IPGSETTL ENTRY(CHAR(8), CHAR(2)) RETURNS(FIXED BIN(15)) EXTERNAL;
+   DCL IPGMSTDP ENTRY(CHAR(80), CHAR(2)) RETURNS(BIT(1)) EXTERNAL;
+   DCL IPGMSTNX ENTRY RETURNS(CHAR(10)) EXTERNAL;
+   DCL IPGBRD01 ENTRY EXTERNAL;
+
+   /* RULE-01: BLOCKED MERCHANT CATEGORIES (GAMBLING, TELEMARKETING)  */
+   DCL BLOCKED_MCC(2)      CHAR(4) INIT('7995','5967');
+   /* RULE-03: SUPPORTED COUNTRIES                                    */
+   DCL SUPPORTED_CTRY(5)   CHAR(2) INIT('US','CA','GB','IE','DE');
+
+   DCL EOF          BIT(1)          INIT('0'B);
+   DCL W_MCC        CHAR(4);
+   DCL W_CTRY       CHAR(2);
+   DCL W_VOL        FIXED DEC(11,2);
+   DCL W_YEARS      FIXED BIN(15);
+   DCL W_FOUND      BIT(1);
+   DCL I            FIXED BIN(15);
+   DCL (TRIM, TRANSLATE, VERIFY, LENGTH, HBOUND) BUILTIN;
+
+   ON ENDFILE(ONBREQ) EOF = '1'B;
+
+   OPEN FILE(ONBREQ), FILE(ONBRESP), FILE(BRDFILE);
+   READ FILE(ONBREQ) INTO(ONB_REQ);
+
+   DO WHILE(^EOF);
+      CALL DECIDE;
+      WRITE FILE(ONBRESP) FROM(ONB_RESP);
+      IF RSP_STATUS ^= 'REJECTED' THEN
+         WRITE FILE(BRDFILE) FROM(BRD_REC);
+      READ FILE(ONBREQ) INTO(ONB_REQ);
+   END;
+
+   CLOSE FILE(ONBREQ), FILE(ONBRESP), FILE(BRDFILE);
+   RETURN;
+
+ /*-------------------------------------------------------------------*/
+ DECIDE: PROC;
+   ONB_RESP = '';
+   RSP_PCT_RATE = 0; RSP_FIXED_FEE = 0;
+   RSP_DAILY_LIMIT = 0; RSP_SETTLE_DAYS = 0;
+
+   /* --- REQUIRED FIELDS, CHECKED IN THIS ORDER --------------------- */
+   IF REQ_LEGAL_NAME = '' THEN DO;
+      CALL REJECT('MISSING_LEGAL_NAME'); RETURN; END;
+   IF REQ_MCC = '' THEN DO;
+      CALL REJECT('MISSING_MCC'); RETURN; END;
+   IF REQ_COUNTRY = '' THEN DO;
+      CALL REJECT('MISSING_COUNTRY'); RETURN; END;
+   IF REQ_YEARS_IN_BUS = '' THEN DO;
+      CALL REJECT('MISSING_YEARS_IN_BUSINESS'); RETURN; END;
+
+   /* --- NORMALISE -------------------------------------------------- */
+   /* 3-DIGIT MCC FROM PARTNER FEEDS IS LEFT-PADDED WITH ZERO          */
+   W_MCC = TRIM(REQ_MCC);
+   IF LENGTH(TRIM(REQ_MCC)) = 3 THEN W_MCC = '0' || TRIM(REQ_MCC);
+   W_CTRY = TRANSLATE(REQ_COUNTRY,
+            'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz');
+   W_VOL   = REQ_MONTHLY_VOL;
+   W_YEARS = REQ_YEARS_IN_BUS;
+
+   /* --- RULE-01 BLOCKED MCC ---------------------------------------- */
+   DO I = 1 TO HBOUND(BLOCKED_MCC,1);
+      IF W_MCC = BLOCKED_MCC(I) THEN DO;
+         CALL REJECT('BLOCKED_MCC'); RETURN; END;
+   END;
+
+   /* --- RULE-03 COUNTRY -------------------------------------------- */
+   W_FOUND = '0'B;
+   DO I = 1 TO HBOUND(SUPPORTED_CTRY,1);
+      IF W_CTRY = SUPPORTED_CTRY(I) THEN W_FOUND = '1'B;
+   END;
+   IF ^W_FOUND THEN DO;
+      CALL REJECT('UNSUPPORTED_COUNTRY'); RETURN; END;
+
+   /* --- DUPLICATE: SAME LEGAL NAME (ANY CASE) IN SAME COUNTRY ------- */
+   IF IPGMSTDP(REQ_LEGAL_NAME, W_CTRY) THEN DO;
+      CALL REJECT('DUPLICATE_MERCHANT'); RETURN; END;
+
+   IF W_VOL <= 0 THEN DO;
+      CALL REJECT('INVALID_VOLUME'); RETURN; END;
+
+   /* --- DECISION --------------------------------------------------- */
+   RSP_RISK = IPGRISK(W_MCC, W_YEARS);                  /* RULE-02/08 */
+   CALL IPGPRICE(W_VOL, RSP_RISK, RSP_PRICING_TIER,
+                 RSP_PCT_RATE, RSP_FIXED_FEE);          /* RULE-04/05 */
+   RSP_DAILY_LIMIT = IPGLIMIT(W_VOL, RSP_RISK);         /* RULE-06    */
+   RSP_SETTLE_DAYS = IPGSETTL(RSP_RISK, W_CTRY);        /* RULE-07    */
+
+   IF REQ_MERCHANT_ID = '' THEN RSP_MERCHANT_ID = IPGMSTNX();
+                           ELSE RSP_MERCHANT_ID = REQ_MERCHANT_ID;
+
+   /* CR-3907: HIGH RISK IS NOT ACTIVATED, IT WAITS FOR MANUAL REVIEW  */
+   IF RSP_RISK = 'HIGH' THEN RSP_STATUS = 'PENDING_REVIEW';
+                        ELSE RSP_STATUS = 'APPROVED';
+
+   CALL IPGBRD01(ONB_RESP, REQ_LEGAL_NAME, W_MCC, W_CTRY, BRD_REC);
+   RSP_BOARDING_REC = STRING(BRD_REC);
+ END DECIDE;
+
+ /*-------------------------------------------------------------------*/
+ REJECT: PROC(WHY);
+   DCL WHY CHAR(*);
+   RSP_STATUS = 'REJECTED';
+   RSP_REASON = WHY;
+ END REJECT;
+
+ END IPGONB01;

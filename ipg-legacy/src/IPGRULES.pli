@@ -1,0 +1,63 @@
+ /*********************************************************************/
+ /* MODULE   : IPGRULES                                ** DEMO DATA ** */
+ /* PURPOSE  : RISK, PRICING, DAILY LIMIT AND SETTLEMENT RULES FOR    */
+ /*            MERCHANT ONBOARDING.  NO OTHER DOCUMENTATION EXISTS.   */
+ /*********************************************************************/
+
+ /* RULE-02: HIGH-RISK CATEGORIES (FUEL, MONEY TRANSFER, TOBACCO)      */
+ /* RULE-08: NEW BUSINESS (LESS THAN 1 YEAR) IS ALWAYS HIGH RISK       */
+ IPGRISK: PROC(MCC, YEARS) RETURNS(CHAR(8));
+   DCL MCC    CHAR(4);
+   DCL YEARS  FIXED BIN(15);
+   DCL HIGH_RISK_MCC(4) CHAR(4) INIT('5541','5542','4829','5993');
+   DCL I FIXED BIN(15);
+   DO I = 1 TO 4;
+      IF MCC = HIGH_RISK_MCC(I) THEN RETURN('HIGH');
+   END;
+   IF YEARS < 1 THEN RETURN('HIGH');
+   RETURN('STANDARD');
+ END IPGRISK;
+
+ /* RULE-04: PRICING TIER BY EXPECTED MONTHLY CARD VOLUME (USD)        */
+ /*          SMALL  :        0 - 24,999.99   2.90% + 0.30              */
+ /*          MID    :   25,000 - 249,999.99  2.50% + 0.25              */
+ /*          LARGE  :  250,000 AND ABOVE     2.10% + 0.20              */
+ /* RULE-05: HIGH RISK ADDS 0.75 TO THE PERCENTAGE RATE (CR-2231)      */
+ IPGPRICE: PROC(VOL, RISK, TIER, PCT, FIXED_FEE);
+   DCL VOL       FIXED DEC(11,2);
+   DCL RISK      CHAR(8);
+   DCL TIER      CHAR(5);
+   DCL PCT       FIXED DEC(5,2);
+   DCL FIXED_FEE FIXED DEC(5,2);
+   SELECT;
+      WHEN (VOL < 25000)  DO; TIER='SMALL'; PCT=2.90; FIXED_FEE=0.30; END;
+      WHEN (VOL < 250000) DO; TIER='MID';   PCT=2.50; FIXED_FEE=0.25; END;
+      OTHERWISE           DO; TIER='LARGE'; PCT=2.10; FIXED_FEE=0.20; END;
+   END;
+   IF RISK = 'HIGH' THEN PCT = PCT + 0.75;
+ END IPGPRICE;
+
+ /* RULE-06: DAILY AUTHORIZATION LIMIT                                 */
+ /*          = MONTHLY VOLUME / 30 X 1.5, HALVED FOR HIGH RISK,        */
+ /*          ROUNDED DOWN TO THE NEAREST 100, NEVER BELOW 500          */
+ IPGLIMIT: PROC(VOL, RISK) RETURNS(FIXED BIN(31));
+   DCL VOL   FIXED DEC(11,2);
+   DCL RISK  CHAR(8);
+   DCL BASE  FLOAT DEC(16);
+   DCL LIM   FIXED BIN(31);
+   DCL (FLOOR, MAX) BUILTIN;
+   BASE = VOL / 30 * 1.5;
+   IF RISK = 'HIGH' THEN BASE = BASE * 0.5;
+   LIM = FLOOR(BASE / 100) * 100;
+   RETURN(MAX(500, LIM));
+ END IPGLIMIT;
+
+ /* RULE-07: SETTLEMENT DELAY IN DAYS                                  */
+ /*          HIGH RISK 3, OUTSIDE US 2, OTHERWISE 1                    */
+ IPGSETTL: PROC(RISK, CTRY) RETURNS(FIXED BIN(15));
+   DCL RISK CHAR(8);
+   DCL CTRY CHAR(2);
+   IF RISK = 'HIGH' THEN RETURN(3);
+   IF CTRY ^= 'US'  THEN RETURN(2);
+   RETURN(1);
+ END IPGSETTL;
