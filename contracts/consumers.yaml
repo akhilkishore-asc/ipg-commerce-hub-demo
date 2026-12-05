@@ -1,0 +1,18 @@
+# DEMO DATA — who calls onboarding or reads the boarding record today.
+# Every consumer gets its own contract pack; the test harness is shared.
+consumers:
+  - name: E-commerce sign-up API
+    uses: POST /merchants
+    fields: [status, reason, merchant_id]
+  - name: Partner and ISO feeds
+    uses: POST /merchants (batch)
+    fields: [status, reason, merchant_id, pricing_tier]
+  - name: Billing file export
+    uses: boarding_record
+    fields: [merchant_id, pct_rate, fixed_fee]
+  - name: Risk review queue
+    uses: POST /merchants
+    fields: [status, risk, daily_limit]
+  - name: Settlement scheduler
+    uses: boarding_record
+    fields: [merchant_id, country, risk]

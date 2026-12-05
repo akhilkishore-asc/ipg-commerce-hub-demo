@@ -1,0 +1,18 @@
+name: build-and-checks
+on:
+  push:
+  pull_request:
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: pip install -r requirements.txt
+      - name: Tests (characterization, contract, acceptance, regression)
+        run: pytest -q
+      - name: Tests trace to rules
+        run: python tools/trace_check.py
+      - name: Parallel run, old vs new
+        run: python tools/parallel_run.py

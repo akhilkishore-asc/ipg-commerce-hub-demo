@@ -1,0 +1,17 @@
+[
+ {"merchant_id":"IPG0002001","legal_name":"Cedar Lane Coffee","mcc":"5814","country":"US","monthly_volume":18000,"years_in_business":4},
+ {"merchant_id":"IPG0002002","legal_name":"Ridgeway Fuel & Go","mcc":"5541","country":"US","monthly_volume":140000,"years_in_business":9},
+ {"merchant_id":"IPG0002003","legal_name":"Halden Furniture Co","mcc":"5712","country":"CA","monthly_volume":310000,"years_in_business":12},
+ {"merchant_id":"IPG0002004","legal_name":"Lucky Seven Online","mcc":"7995","country":"US","monthly_volume":90000,"years_in_business":3},
+ {"merchant_id":"IPG0002005","legal_name":"Brightwater Pharmacy","mcc":"5912","country":"GB","monthly_volume":60000,"years_in_business":0},
+ {"merchant_id":"IPG0002006","legal_name":"Blue Harbor Books","mcc":"5942","country":"US","monthly_volume":20000,"years_in_business":6},
+ {"merchant_id":"IPG0002007","legal_name":"Sol y Sombra Tapas","mcc":"5812","country":"ES","monthly_volume":30000,"years_in_business":5},
+ {"merchant_id":"IPG0002008","legal_name":"Fennimore Tobacco House","mcc":"5993","country":"DE","monthly_volume":24999,"years_in_business":2},
+ {"merchant_id":"IPG0002009","legal_name":"Orchard Street Florist","mcc":"5992","country":"IE","monthly_volume":25000,"years_in_business":1},
+ {"merchant_id":"IPG0002010","legal_name":"Tidewater Marine Supply","mcc":"5551","country":"US","monthly_volume":250000,"years_in_business":15},
+ {"merchant_id":"IPG0002011","legal_name":"Quick Wire Transfers","mcc":"4829","country":"US","monthly_volume":500000,"years_in_business":7},
+ {"merchant_id":"IPG0002012","legal_name":"Pinecrest Pet Supplies","mcc":"5995","country":"US","monthly_volume":0,"years_in_business":3},
+ {"merchant_id":"IPG0002013","legal_name":"Small Batch Candles","mcc":"5999","country":"US","monthly_volume":4000,"years_in_business":2},
+ {"merchant_id":"IPG0002014","legal_name":"Aldergrove Auto Repair","mcc":"7538","country":"CA","monthly_volume":42000},
+ {"merchant_id":"IPG0002015","legal_name":"A Very Long Merchant Name That Goes Past Thirty Characters Ltd","mcc":"742","country":"gb","monthly_volume":75000,"years_in_business":8}
+]
